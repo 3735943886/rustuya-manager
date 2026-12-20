@@ -16,10 +16,10 @@
       "name": "Tuya (IL)",
       "description": "Publish your Tuya devices as IL (ildevice) with Home Assistant core's Tuya behaviour; install the il-ha integration in Home Assistant to see them as entities.",
       "homepage": "https://github.com/3735943886/rustuya-local",
-      "version": "0.2.6rc2",
+      "version": "0.2.6rc3",
       "min_api": 4,
-      "url": "https://github.com/3735943886/rustuya-local/releases/download/v0.2.6rc2/rustuya_local-0.2.6rc2-dropin.zip",
-      "sha256": "35aa2dd91cc817fcc9fc94ec062d22965da49afecf33229486dbc837583b439b"
+      "url": "https://github.com/3735943886/rustuya-local/releases/download/v0.2.6rc3/rustuya_local-0.2.6rc3-dropin.zip",
+      "sha256": "e6d610fba58441e3e49ae02719ead2209a83afdb777612ac2481c8910936dd53"
     }
   ]
 }

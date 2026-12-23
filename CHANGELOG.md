@@ -12,6 +12,11 @@ pre-release tag (`0.1.1rcN`, `.dev`, etc.) publishes to TestPyPI; a plain
 
 ## [Unreleased]
 
+### Fixed
+- A broker URL with an IPv6 host in brackets (`mqtt://[::1]:1883`, `mqtts://[fd00::5]`) connects to that address:
+  the brackets were kept in the host, and without a port the address's colons were read as one. A bare IPv6
+  host (`::1`) is taken whole.
+
 ## [0.2.3] — 2026-10-18
 
 ### Added

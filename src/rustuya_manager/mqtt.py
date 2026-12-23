@@ -102,7 +102,9 @@ _TLS_SCHEMES = frozenset({"mqtts", "ssl", "tls", "mqtt+ssl"})
 def _parse_broker_url(broker: str) -> _BrokerEndpoint:
     """Parse a broker URL into host / port / tls and any inline credentials.
 
-    Accepts 'mqtt(s)://[user[:pass]@]host[:port]', 'host:port', or 'host'. A
+    Accepts 'mqtt(s)://[user[:pass]@]host[:port]', 'host:port', or 'host'. An
+    IPv6 host is written in brackets ('[::1]:1883', '[::1]'), as in any URL, and
+    comes back without them; a bare one ('::1') is taken whole, with no port. A
     TLS scheme (mqtts/ssl/tls) flips `tls` and defaults the port to 8883;
     plaintext defaults to 1883. Inline `user:pass@` credentials are captured
     here; the BridgeClient prefers explicit username/password (CLI flag / env)
@@ -118,12 +120,17 @@ def _parse_broker_url(broker: str) -> _BrokerEndpoint:
         user, sep, pw = creds.partition(":")
         username = user or None
         password = pw if sep else None
-    if ":" in broker:
-        host, port_s = broker.rsplit(":", 1)
-        port = int(port_s)
+    port_s = ""
+    if broker.startswith("["):
+        host, sep, rest = broker[1:].partition("]")
+        if not sep or (rest and not rest.startswith(":")):
+            raise ValueError(f"invalid broker address: {broker!r}")
+        port_s = rest[1:]
+    elif broker.count(":") == 1:
+        host, port_s = broker.split(":")
     else:
         host = broker
-        port = 8883 if tls else 1883
+    port = int(port_s) if port_s else (8883 if tls else 1883)
     return _BrokerEndpoint(host, port, tls, username, password)
 
 

@@ -1149,6 +1149,23 @@ class TestBrokerEndpointAndTls:
         assert _parse_broker_url("mqtts://host") == ("host", 8883, True, None, None)
         assert _parse_broker_url("ssl://host:9000") == ("host", 9000, True, None, None)
 
+    def test_parse_ipv6_host_in_brackets(self):
+        assert _parse_broker_url("mqtt://[::1]:1883") == ("::1", 1883, False, None, None)
+        assert _parse_broker_url("mqtt://[fd00::5]") == ("fd00::5", 1883, False, None, None)
+        assert _parse_broker_url("mqtts://[fd00::5]") == ("fd00::5", 8883, True, None, None)
+        assert _parse_broker_url("[::1]:1884") == ("::1", 1884, False, None, None)
+        assert _parse_broker_url("mqtts://u:p@[fd00::5]:8884") == ("fd00::5", 8884, True, "u", "p")
+
+    def test_parse_bare_ipv6_host_is_taken_whole(self):
+        assert _parse_broker_url("::1") == ("::1", 1883, False, None, None)
+        assert _parse_broker_url("mqtts://fd00::5") == ("fd00::5", 8883, True, None, None)
+
+    def test_parse_rejects_an_unclosed_or_trailing_bracket(self):
+        with pytest.raises(ValueError):
+            _parse_broker_url("mqtt://[::1")
+        with pytest.raises(ValueError):
+            _parse_broker_url("mqtt://[::1]x")
+
     def test_parse_inline_credentials(self):
         assert _parse_broker_url("mqtts://u:p@host:8883") == ("host", 8883, True, "u", "p")
         assert _parse_broker_url("mqtt://u@host") == ("host", 1883, False, "u", None)

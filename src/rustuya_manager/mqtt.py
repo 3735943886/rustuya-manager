@@ -134,6 +134,36 @@ def _parse_broker_url(broker: str) -> _BrokerEndpoint:
     return _BrokerEndpoint(host, port, tls, username, password)
 
 
+# The bridge's per-device `errorCode`: connected; the device refused the local key
+# or protocol version.
+LINK_OK, LINK_REJECTED = 0, 914
+ADD_ANSWER_TIMEOUT = 10.0
+
+
+class _LinkProbe:
+    """What the bridge says of one device after an `add`, for `add_and_check`."""
+
+    def __init__(self) -> None:
+        self.code: int | None = None
+        self.error: str | None = None
+        self.answer = asyncio.Event()
+        self.settled = asyncio.Event()
+
+    def answered(self, refusal: dict[str, Any] | None) -> None:
+        self.code = None
+        self.settled.clear()
+        if refusal is not None:
+            self.error = str(refusal.get("error") or "the bridge refused the device")
+        self.answer.set()
+
+    def heard(self, code: int | None) -> None:
+        self.code = code
+        if code in (LINK_OK, LINK_REJECTED):
+            self.settled.set()
+        else:
+            self.settled.clear()
+
+
 class BridgeClient:
     """Async-context-managed MQTT client.
 
@@ -183,6 +213,7 @@ class BridgeClient:
         self.username = username if username is not None else ep.username
         self.password = password if password is not None else ep.password
         self.root = root
+        self._link_probes: dict[str, _LinkProbe] = {}
         self.state = state
         self._client_id = client_id
         self._on_event = on_event
@@ -523,8 +554,12 @@ class BridgeClient:
                 # The bridge publishes per-device connection state under the
                 # `error` level: errorCode=0 means "Connection Successful",
                 # any non-zero code means the device is unreachable / errored.
+                probe_id = parsed.get("id") or target
+                probe = self._link_probes.get(probe_id) if isinstance(probe_id, str) else None
                 if level == "error" and target != "bridge" and "errorCode" in parsed:
                     code = parsed.get("errorCode")
+                    if probe is not None and not retain:
+                        probe.heard(code)
                     msg = _format_error_message(parsed)
                     online = code == 0
                     await self.state.set_live_status(
@@ -543,6 +578,8 @@ class BridgeClient:
                 # refresh.
                 action = parsed.get("action")
                 status_val = parsed.get("status")
+                if action == "add" and probe is not None and not retain:
+                    probe.answered(None if status_val == "ok" else parsed)
                 if action == "remove" and status_val == "ok":
                     # Drop the device from every per-device bucket. The bridge
                     # has already cleared the retained MQTT data on its side,
@@ -1089,6 +1126,39 @@ class BridgeClient:
             raise RuntimeError(f"MQTT publish failed: {e}") from e
         if action == "add":
             self._schedule_registry_refresh()
+
+    async def add_and_check(
+        self, device_id: str, *, name: str | None, extra: dict[str, Any], timeout: float
+    ) -> int | None:
+        """`add` a device, then wait for its connection to settle: `LINK_OK`,
+        `LINK_REJECTED`, or after `timeout` the last other code heard (None: nothing).
+
+        What an earlier registration still said before the bridge took this one does not
+        count; an `add` that changes nothing keeps the connection, and so its last code.
+        Raises RuntimeError when the bridge refuses the add or does not answer it."""
+        held = self.state.bridge.get(device_id)
+        unchanged = held is not None and all(
+            (getattr(held, k) or "Auto") == (extra.get(k) or "Auto")
+            for k in ("key", "ip", "version")
+        )
+        probe = self._link_probes[device_id] = _LinkProbe()
+        try:
+            await self.publish_command("add", target_id=device_id, target_name=name, extra=extra)
+            try:
+                await asyncio.wait_for(probe.answer.wait(), ADD_ANSWER_TIMEOUT)
+            except asyncio.TimeoutError:
+                raise RuntimeError("the bridge did not answer") from None
+            if probe.error is not None:
+                raise RuntimeError(probe.error)
+            if unchanged and probe.code is None:
+                live = self.state.live_status.get(device_id)
+                if live is not None:
+                    probe.heard(live.get("code"))
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(probe.settled.wait(), timeout)
+            return probe.code
+        finally:
+            self._link_probes.pop(device_id, None)
 
     async def publish_raw(
         self, topic: str, payload: str, *, retain: bool = False, qos: int = 1

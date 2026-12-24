@@ -13,6 +13,7 @@
 //   render.js        top-level renderer + tree/filter/sort
 //   modal-sync.js    bulk-sync modal
 //   modal-wizard.js  Tuya cloud login flow
+//   modal-gateway.js gateway choice for sub-devices without one
 
 import { state, ALL_CATEGORIES, saveFilters } from "./state.js";
 import { formatAgo, toast } from "./dom.js";
@@ -23,6 +24,7 @@ import { initSyncModal } from "./modal-sync.js";
 import { initWizardModal, openWizardModal } from "./modal-wizard.js";
 import { initDeviceModal, openAddModal } from "./modal-device.js";
 import { initConfirmModal, confirm } from "./modal-confirm.js";
+import { initGatewayModal } from "./modal-gateway.js";
 import { initPluginsModal, openPluginsModal } from "./modal-plugins.js";
 import { initLogModal, openLogModal } from "./modal-log.js";
 import { initAboutModal, openAboutModal } from "./modal-about.js";
@@ -495,6 +497,7 @@ async function boot() {
   initWizardModal();
   initDeviceModal();
   initConfirmModal();
+initGatewayModal();
   initPluginsModal();
   initLogModal();
   initAboutModal();

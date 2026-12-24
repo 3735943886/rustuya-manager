@@ -1,6 +1,7 @@
 // Device cards. The renderer over here owns the "stateful" card glue:
 // expansion, sync-class lookup, IP resolution policy, action buttons.
 
+import { addDevice, groupFor, isInferredGateway, openGatewayModal } from "./modal-gateway.js";
 import { state, expandedIds, saveExpanded } from "./state.js";
 import {
   ICON_BASE, escapeHtml, formatDpsValue, formatAgo,
@@ -160,9 +161,14 @@ function appendInlineActions(container, id, cls, cloud, bridge, primary) {
   // Tint the per-class action to its sync-class color so the button and
   // the device's edge stripe / filter tab read as one signal.
   if (cls === "missing") {
-    container.appendChild(button(t("card.add"), () => sync("add", primary), "sky"));
+    container.appendChild(button(t("card.add"), () => addDevice(primary), "sky"));
   } else if (cls === "mismatch") {
     container.appendChild(button(t("card.update"), () => sync("add", cloud), "amber"));
+  }
+  if (isInferredGateway(id)) {
+    container.appendChild(
+      iconButton("⇄", () => openGatewayModal(groupFor(id)), t("gateway.again")),
+    );
   }
   // Orphan no longer gets a dedicated "Remove" text button — the 🗑 icon
   // below covers it (with a confirm) and avoids two ways to do the same
@@ -395,6 +401,22 @@ export function deviceCard(id, cls, isChild) {
     card.appendChild(dpsRow);
   }
 
+  return card;
+}
+
+export function unlinkedCard(group) {
+  const card = document.createElement("div");
+  card.className = "bg-white dark:bg-slate-800 rounded-lg border-2 border-dashed border-sky-300 dark:border-sky-700 p-3 md:p-4";
+  const head = document.createElement("div");
+  head.className = "flex flex-wrap items-center gap-2";
+  head.innerHTML = `<span class="font-medium text-sm">${escapeHtml(t("gateway.unknown"))}</span>`;
+  const choose = button(t("gateway.choose"), () => openGatewayModal(group), "sky");
+  choose.classList.add("ml-auto");
+  head.appendChild(choose);
+  const note = document.createElement("div");
+  note.className = "text-xs text-slate-500 dark:text-slate-400 mt-1";
+  note.textContent = t("gateway.unknownDesc");
+  card.append(head, note);
   return card;
 }
 

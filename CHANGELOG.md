@@ -13,6 +13,10 @@ pre-release tag (`0.1.1rcN`, `.dev`, etc.) publishes to TestPyPI; a plain
 ## [Unreleased]
 
 ### Added
+- Choose the gateway of sub-devices that cannot be linked because Tuya Cloud sent more than one gateway without its
+  `local_key`. They are shown together with *Choose gateway*; the key is taken from the sub-devices and tried on the
+  gateway, and the choice is saved only if it connects, or on request when the gateway does not answer. ⇄ on the
+  gateway's card corrects a choice, swapping two that were the wrong way round. (`POST /api/gateway`)
 - A fetch from Tuya Cloud keeps the gateway links of the device list it replaces. Tuya sends some gateways without a
   `local_key`; with more than one, their sub-devices cannot be linked from the new list alone. Requires tuyawizard
   0.1.11.

@@ -2,9 +2,10 @@
 // are also exported so smaller subsystems (filter tab click, search input)
 // can re-run just the affected sub-tree without a full re-render.
 
+import { unlinkedGroups } from "./modal-gateway.js";
 import { state, ALL_CATEGORIES } from "./state.js";
 import { escapeHtml, toast } from "./dom.js";
-import { deviceCard, missingParentCard, classifyDevice, primaryDevice } from "./cards.js";
+import { deviceCard, missingParentCard, unlinkedCard, classifyDevice, primaryDevice } from "./cards.js";
 import { t } from "./i18n.js";
 import { checkVersions, applyBridgeTemplates } from "./api.js";
 import { confirm } from "./modal-confirm.js";
@@ -496,6 +497,8 @@ function buildTree() {
   ]);
 
   const childrenByParent = new Map();
+  const groups = unlinkedGroups().map((group) => ({ group, children: [] }));
+  const groupOf = new Map(groups.flatMap((g) => g.group.subdevices.map((d) => [d.id, g])));
   const topLevel = [];
   for (const id of allIds) {
     const dev = primaryDevice(id);
@@ -503,6 +506,8 @@ function buildTree() {
     if (dev.type === "SubDevice" && dev.parent_id) {
       if (!childrenByParent.has(dev.parent_id)) childrenByParent.set(dev.parent_id, []);
       childrenByParent.get(dev.parent_id).push(id);
+    } else if (groupOf.has(id)) {
+      groupOf.get(id).children.push(id);
     } else {
       topLevel.push(id);
     }
@@ -516,6 +521,10 @@ function buildTree() {
   // Anything left in childrenByParent is a sub-device whose parent doesn't exist anywhere.
   for (const [parent_id, kids] of childrenByParent.entries()) {
     entries.push({ kind: "missing_parent", id: parent_id, children: kids });
+  }
+  // Sub-devices whose gateway is still to be chosen, one entry per gateway.
+  for (const { group, children } of groups) {
+    if (children.length) entries.push({ kind: "unlinked", id: children[0], group, children });
   }
   return entries;
 }
@@ -578,7 +587,7 @@ function visibleEntries() {
   const entries = buildTree();
   const out = [];
   for (const entry of entries) {
-    const parentCls = entry.kind === "missing_parent" ? "missing" : classifyDevice(entry.id);
+    const parentCls = entry.kind === "device" ? classifyDevice(entry.id) : "missing";
     const parentVisible = matchesFilter(parentCls) && matchesQuery(entry.id);
 
     const visibleChildren = entry.children.filter((cid) => {
@@ -625,6 +634,8 @@ export function renderDevices() {
   for (const entry of entries) {
     if (entry.kind === "device") {
       $list.appendChild(deviceCard(entry.id, classifyDevice(entry.id), false));
+    } else if (entry.kind === "unlinked") {
+      $list.appendChild(unlinkedCard(entry.group));
     } else {
       $list.appendChild(missingParentCard(entry.id));
     }

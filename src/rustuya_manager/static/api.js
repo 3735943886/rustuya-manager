@@ -50,6 +50,22 @@ export async function sync(action, dev) {
   await publishCommand(buildCommandBody(action, dev));
 }
 
+export async function postGateway(body) {
+  // {result, saved} from the server, or {error}. Takes up to ~20 s: the server
+  // waits for the bridge to connect to the gateway.
+  try {
+    const res = await fetch("/api/gateway", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? data : { error: String(data.detail || res.status) };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
 export async function postScan() {
   // Trigger the shared LanScanCoordinator on the server. The actual
   // sighting list rides the next WS snapshot (state.scan_results), so

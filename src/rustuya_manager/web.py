@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, requirements, versions
+from . import __version__, gateways, requirements, versions
 from . import catalog as plugin_catalog
 from .cloud import CloudFormatError, parse_cloud_json, save_cloud_json
 from .models import Device
@@ -123,6 +123,9 @@ def serialize_state(state: State) -> dict[str, Any]:
         "cloud": {did: _device_to_dict(d) for did, d in state.cloud.items()},
         "bridge": {did: _device_to_dict(d) for did, d in state.bridge.items()},
         "diff": diff_payload,
+        # Gateways the cloud sent without a local_key, and the sub-devices whose
+        # gateway is undecided or inferred (gateways.py). Empty for most lists.
+        "gateways": gateways.choices(state),
         "dps": state.dps,
         "last_response": state.last_response,
         "last_seen": state.last_seen,
@@ -460,6 +463,33 @@ def build_app(
         except RuntimeError as e:
             raise HTTPException(503, str(e)) from None
         return {"ok": True, "published": {"action": action, "id": target_id}}
+
+    gateway_lock = asyncio.Lock()
+
+    @app.post("/api/gateway")
+    async def post_gateway(body: dict[str, Any]) -> dict[str, Any]:
+        """Link the group of sub-devices `subdevice` is in to `gateway`, one the
+        cloud sent without a key, after trying the key on it (gateways.py); with
+        `force`, without trying. Returns `{result, saved}`."""
+        subdevice, gateway = body.get("subdevice"), body.get("gateway")
+        force = body.get("force", False)
+        if not (
+            isinstance(subdevice, str) and isinstance(gateway, str) and isinstance(force, bool)
+        ):
+            raise HTTPException(400, "expected {subdevice: id, gateway: id, force?: bool}")
+        if gateway_lock.locked():
+            raise HTTPException(409, "another gateway is being tried")
+        async with gateway_lock:
+            try:
+                return await gateways.choose(client, state, subdevice, gateway, force=force)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
+            except gateways.CloudChanged:
+                raise HTTPException(409, "the device list changed meanwhile; try again") from None
+            except OSError as e:
+                raise HTTPException(500, f"could not save the device list: {e}") from None
+            except RuntimeError as e:
+                raise HTTPException(503, str(e)) from None
 
     @app.post("/api/scan")
     async def post_scan() -> dict[str, Any]:

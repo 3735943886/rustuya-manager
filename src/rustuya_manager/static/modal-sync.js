@@ -3,6 +3,7 @@
 // and reflects per-row status. Modal owns its own element refs and the
 // `currentPlan` / `applying` state — nothing else in the app needs them.
 
+import { isAddable } from "./modal-gateway.js";
 import { state } from "./state.js";
 import { escapeHtml, toast } from "./dom.js";
 import { postCommand, buildCommandBody } from "./api.js";
@@ -46,7 +47,7 @@ function buildPlan(scope) {
       plan.push({
         scope: "missing",
         id, action: "add", dev, reasons: [],
-        checked: true, status: "pending", error: null,
+        checked: isAddable(dev),  // the bridge refuses one without a key or parent status: "pending", error: null,
       });
     }
   }

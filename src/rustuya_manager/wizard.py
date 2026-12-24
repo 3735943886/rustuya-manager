@@ -95,6 +95,7 @@ class WizardSession:
 
 
 DevicesCallback = Callable[[list[dict[str, Any]]], Awaitable[None]]
+PreviousDevices = Callable[[], list[dict[str, Any]]]
 
 
 class WizardManager:
@@ -110,9 +111,14 @@ class WizardManager:
         creds_path: str,
         on_devices: DevicesCallback | None = None,
         scan_coordinator: LanScanCoordinator | None = None,
+        previous_devices: PreviousDevices | None = None,
     ):
         self.creds_path = creds_path
         self._on_devices = on_devices
+        # The device list held before this fetch: its sub-device links settle
+        # which gateway is which when the cloud leaves out several gateways'
+        # local_key, including links the user chose or corrected.
+        self._previous_devices = previous_devices
         # Single entry point for "ask the bridge to UDP-scan the LAN";
         # shared with the Scan button so the two paths can't double-
         # broadcast. When absent (no bridge wired at all), scan=True
@@ -324,7 +330,10 @@ class WizardManager:
             # rustuya Python crate anymore).
             mode = "all" if scan_results else "parent"
             self._update(message=f"Postprocessing ({mode})…")
-            await loop.run_in_executor(None, postprocess_devices, devices, mode, scan_results)
+            previous = self._previous_devices() if self._previous_devices is not None else None
+            await loop.run_in_executor(
+                None, postprocess_devices, devices, mode, scan_results, previous
+            )
 
             if self._on_devices is not None:
                 await self._on_devices(devices)

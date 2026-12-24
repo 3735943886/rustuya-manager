@@ -12,6 +12,11 @@ pre-release tag (`0.1.1rcN`, `.dev`, etc.) publishes to TestPyPI; a plain
 
 ## [Unreleased]
 
+### Added
+- A fetch from Tuya Cloud keeps the gateway links of the device list it replaces. Tuya sends some gateways without a
+  `local_key`; with more than one, their sub-devices cannot be linked from the new list alone. Requires tuyawizard
+  0.1.11.
+
 ## [0.2.4] — 2026-12-23
 
 ### Fixed

@@ -165,6 +165,10 @@ class State:
     def diff(self) -> DiffResult:
         return diff(self.cloud, self.bridge)
 
+    def cloud_records(self) -> list[dict[str, Any]]:
+        """The cloud device list as it was loaded, one raw record per device."""
+        return [device.raw_data for device in self.cloud.values()]
+
     # ── mutators ──────────────────────────────────────────────────────────
     async def set_cloud(self, devices: dict[str, Device]) -> None:
         async with self._changed:

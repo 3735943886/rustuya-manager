@@ -224,6 +224,42 @@ class TestWizardManager:
         pp.assert_called_once()
         assert pp.call_args.args[1] == "parent"
 
+    async def test_previous_links_settle_gateways_without_a_key(self, tmp_path: Path):
+        """Two gateways the cloud sent without a key: the links of the list being
+        replaced decide which is which (real postprocess, not mocked)."""
+
+        def fetched() -> list[dict]:
+            gateways = [
+                {"id": g, "sub": True, "node_id": g, "ip": "203.0.113.1", "local_key": ""}
+                for g in ("g1", "g2")
+            ]
+            subs = [
+                {"id": s, "sub": True, "node_id": s, "ip": "", "local_key": k}
+                for s, k in (("s1", "A"), ("s2", "B"))
+            ]
+            return gateways + subs
+
+        previous = [{"id": "s1", "parent": "g2"}, {"id": "s2", "parent": "g1"}]
+        for held, expected in (([], [None, None]), (previous, ["g2", "g1"])):
+            seen: list[dict] = []
+
+            async def on_devices(devices: list[dict], seen: list[dict] = seen) -> None:
+                seen.extend(devices)
+
+            wm = WizardManager(
+                creds_path=str(tmp_path / "creds.json"),
+                on_devices=on_devices,
+                previous_devices=lambda held=held: held,
+            )
+            mock_wizard = _make_mock_wizard()
+            mock_wizard.fetch_devices.side_effect = None
+            mock_wizard.fetch_devices.return_value = fetched()
+            with patch("rustuya_manager.wizard.TuyaWizard", return_value=mock_wizard):
+                await wm.start()
+                await wm._task
+            assert wm.session.state == WizardState.DONE, wm.session.error
+            assert [d.get("parent") for d in seen if d["id"].startswith("s")] == expected
+
     async def test_scan_on_with_coordinator_uses_all_mode(self, tmp_path: Path):
         """start(scan=True) with a LanScanCoordinator wired in must
         postprocess with `all` and inject the coordinator's sightings

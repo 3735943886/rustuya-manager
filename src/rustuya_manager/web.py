@@ -371,6 +371,7 @@ def build_app(
         wizard = WizardManager(
             creds_path=wizard_creds,
             on_devices=_on_wizard_devices,
+            previous_devices=state.cloud_records,
             scan_coordinator=scan_coordinator,
         )
     app.state.wizard = wizard

@@ -501,6 +501,7 @@ class Manager:
             self.wizard = WizardManager(
                 creds_path=self.creds_path,
                 on_devices=self._on_wizard_devices,
+                previous_devices=self.state.cloud_records,
                 scan_coordinator=self.scan_coordinator,
             )
 

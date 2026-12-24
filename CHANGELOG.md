@@ -12,6 +12,8 @@ pre-release tag (`0.1.1rcN`, `.dev`, etc.) publishes to TestPyPI; a plain
 
 ## [Unreleased]
 
+## [0.2.5] — 2026-12-25
+
 ### Added
 - Choose the gateway of sub-devices that cannot be linked because Tuya Cloud sent more than one gateway without its
   `local_key`. They are shown together with *Choose gateway*; the key is taken from the sub-devices and tried on the

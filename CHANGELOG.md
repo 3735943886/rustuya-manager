@@ -12,6 +12,10 @@ pre-release tag (`0.1.1rcN`, `.dev`, etc.) publishes to TestPyPI; a plain
 
 ## [Unreleased]
 
+### Fixed
+- Installing the manager no longer pulls in release candidates of `pyrustuyabridge`. The requirement named a
+  pre-release (`>=0.4.0.dev2`), which makes pip and uv accept every later one; it is now `>=0.4.6`.
+
 ## [0.2.5] — 2026-12-25
 
 ### Added
